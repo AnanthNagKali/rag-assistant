@@ -47,6 +47,9 @@ STATUS_HINTS = {
 
 MAX_WAIT_SECONDS = 10.0
 
+# Words that mark speech, image, embedding or safety models, which can't answer chat questions.
+NON_CHAT_WORDS = ("whisper", "tts", "embed", "guard", "image", "imagen", "veo", "audio", "orpheus")
+
 
 class LLMError(RuntimeError):
     """The model could not be reached or returned something unexpected."""
@@ -99,7 +102,8 @@ class ChatClient:
         backoff_seconds: float = 2.0,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        self.url = base_url.rstrip("/") + "/chat/completions"
+        self.base_url = base_url.rstrip("/")
+        self.url = self.base_url + "/chat/completions"
         self.model = model
         self._api_key = api_key
         self.timeout = timeout
@@ -149,6 +153,14 @@ class ChatClient:
         if status != 200:
             hint = STATUS_HINTS.get(status, "unexpected error")
             message = f"Model returned HTTP {status} ({hint}): {response.text[:200]}"
+            if status == 404:
+                # Providers retire models regularly. Say which ones this key can use instead.
+                models = self.available_models()
+                if models:
+                    message += (
+                        f" Models your key can use: {', '.join(models[:10])}."
+                        " Set LLM_MODEL in .env to one of them."
+                    )
             if status in RETRYABLE_STATUS:
                 raise RetryableLLMError(message, retry_after=_retry_after_seconds(response))
             raise LLMError(message)  # e.g. a wrong key or model name: retrying won't help
@@ -160,6 +172,22 @@ class ChatClient:
         if not content or not content.strip():
             raise LLMError("Model returned an empty answer")
         return content.strip()
+
+    def available_models(self) -> list[str]:
+        """Ask the provider which chat models this key can use (the OpenAI-style GET /models).
+
+        Returns an empty list if the provider doesn't support it or the call fails.
+        """
+        headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
+        try:
+            response = self._session.get(f"{self.base_url}/models", headers=headers, timeout=10)
+            if response.status_code != 200:
+                return []
+            ids = [item["id"] for item in response.json()["data"]]
+        except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
+            return []
+        names = {name.removeprefix("models/") for name in ids if isinstance(name, str)}
+        return sorted(n for n in names if not any(word in n.lower() for word in NON_CHAT_WORDS))
 
 
 def make_client(settings: Settings) -> ChatClient | None:

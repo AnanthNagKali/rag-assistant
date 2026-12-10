@@ -19,9 +19,10 @@ LLM_PRESETS: dict[str, dict[str, str]] = {
         "model": "gemini-flash-latest",
     },
     # Groq - free tier, key from https://console.groq.com/keys
+    # (Groq retired its Llama 3.x models in Aug 2026; gpt-oss-120b is its recommended replacement.)
     "groq": {
         "base_url": "https://api.groq.com/openai/v1",
-        "model": "llama-3.3-70b-versatile",
+        "model": "openai/gpt-oss-120b",
     },
     # Ollama - runs open models on your own computer, no key needed (https://ollama.com)
     "ollama": {

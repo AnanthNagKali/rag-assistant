@@ -93,7 +93,7 @@ All settings are environment variables (see `.env.example`):
 |---|---|---|
 | `LLM_PROVIDER` | `none` | `none`, `gemini`, `groq`, `ollama` or `custom` |
 | `LLM_API_KEY` | | API key for Gemini or Groq |
-| `LLM_MODEL` | preset | Override the model (e.g. `llama-3.1-8b-instant`) |
+| `LLM_MODEL` | preset | Override the model (e.g. `openai/gpt-oss-20b` on Groq) |
 | `LLM_BASE_URL` | preset | Any OpenAI-compatible endpoint (with `custom`) |
 | `STORAGE_BACKEND` | `local` | `local` or `s3` |
 | `S3_BUCKET` / `AWS_REGION` | | Required when `STORAGE_BACKEND=s3` |

@@ -36,9 +36,17 @@ class FakeSession:
     and the last one repeats if there are more calls than outcomes.
     """
 
-    def __init__(self, *outcomes):
+    def __init__(self, *outcomes, models_response=None):
         self.outcomes = list(outcomes)
         self.calls = []
+        self.models_response = models_response  # what GET /models returns
+        self.get_calls = []
+
+    def get(self, url, headers, timeout):
+        self.get_calls.append({"url": url, "headers": headers})
+        if self.models_response is None:
+            raise requests.ConnectionError("no /models endpoint")
+        return self.models_response
 
     def post(self, url, json, headers, timeout):
         self.calls.append({"url": url, "json": json, "headers": headers, "timeout": timeout})
@@ -58,8 +66,8 @@ class FakeSleep:
         self.waits.append(seconds)
 
 
-def make_test_client(*outcomes, api_key="", max_retries=2):
-    session, sleep = FakeSession(*outcomes), FakeSleep()
+def make_test_client(*outcomes, api_key="", max_retries=2, models_response=None):
+    session, sleep = FakeSession(*outcomes, models_response=models_response), FakeSleep()
     client = ChatClient(
         "https://example.com/v1/",
         "test-model",
@@ -166,6 +174,39 @@ def test_mistakes_in_settings_are_not_retried(status, hint):
     assert sleep.waits == []
 
 
+def test_retired_model_error_lists_models_the_key_can_use():
+    models = FakeResponse(
+        200,
+        body={
+            "data": [
+                {"id": "openai/gpt-oss-120b"},
+                {"id": "whisper-large-v3"},  # speech model: not useful for chat, hidden
+                {"id": "openai/gpt-oss-20b"},
+                {"id": "models/gemini-3.1-flash-lite"},  # Gemini style: prefix removed
+            ]
+        },
+    )
+    retired = FakeResponse(404, text='{"error": {"code": "model_not_found"}}')
+    client, session, _ = make_test_client(retired, api_key="secret", models_response=models)
+
+    with pytest.raises(LLMError) as error:
+        client.complete([])
+    message = str(error.value)
+    assert "Models your key can use: gemini-3.1-flash-lite, openai/gpt-oss-120b, " in message
+    assert "openai/gpt-oss-20b. Set LLM_MODEL in .env to one of them." in message
+    assert "whisper" not in message
+    assert session.get_calls[0]["url"] == "https://example.com/v1/models"
+    assert session.get_calls[0]["headers"]["Authorization"] == "Bearer secret"
+
+
+def test_retired_model_error_still_works_when_model_list_is_unavailable():
+    client, _, _ = make_test_client(FakeResponse(404, text="gone"))  # GET /models fails
+    with pytest.raises(LLMError) as error:
+        client.complete([])
+    assert "model not found; check LLM_MODEL" in str(error.value)
+    assert "Models your key can use" not in str(error.value)
+
+
 def test_timeout_is_not_retried():
     client, session, _ = make_test_client(requests.Timeout("too slow"))
     with pytest.raises(LLMError, match="longer than"):
@@ -193,8 +234,9 @@ def test_make_client_uses_presets_and_overrides():
     gemini = make_client(Settings(llm_provider="gemini", llm_api_key="k"))
     assert gemini.url.startswith("https://generativelanguage.googleapis.com/")
 
-    groq = make_client(Settings(llm_provider="groq", llm_model="llama-3.1-8b-instant"))
-    assert groq.model == "llama-3.1-8b-instant"
+    assert make_client(Settings(llm_provider="groq")).model == "openai/gpt-oss-120b"
+    groq = make_client(Settings(llm_provider="groq", llm_model="openai/gpt-oss-20b"))
+    assert groq.model == "openai/gpt-oss-20b"
 
 
 def test_custom_provider_needs_url_and_model():
