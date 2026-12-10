@@ -1,0 +1,19 @@
+# Keep these out of the Docker build context (smaller, faster, and no secrets in images)
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+data
+reports
+jenkins
+deploy
+docs
+*.md
+!sample_docs/*.md

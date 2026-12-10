@@ -1,0 +1,11 @@
+# What the app needs to run. Versions are pinned so every build (laptop, Jenkins, EC2)
+# installs exactly the same thing.
+fastapi==0.165.2
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32
+scikit-learn==1.9.1
+pypdf==6.17.0
+python-docx==1.2.0
+requests==2.34.2
+boto3==1.44.19
+snowballstemmer==3.2.1

@@ -1,0 +1,7 @@
+# Always store and check out these files with Linux line endings (LF).
+# Windows-style endings (CRLF) break shell scripts with errors like "$'\r': command not found".
+*.sh        text eol=lf
+Jenkinsfile text eol=lf
+Dockerfile  text eol=lf
+*.yml       text eol=lf
+*.pdf       binary

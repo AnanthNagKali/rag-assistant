@@ -1,0 +1,19 @@
+[project]
+name = "rag-assistant"
+version = "1.0.0"
+description = "Upload documents and ask questions about them (Retrieval-Augmented Generation)."
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["data", "reports"]
+
+[tool.ruff.lint]
+# E/W = style errors, F = real bugs (unused imports, undefined names), I = import order, B = common bug patterns
+select = ["E", "W", "F", "I", "B"]

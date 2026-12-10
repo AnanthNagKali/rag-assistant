@@ -1,0 +1,22 @@
+# Run Jenkins on your computer:
+#   cd jenkins
+#   docker compose up -d --build
+# Then open http://localhost:8080
+# First-time admin password:  docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
+services:
+  jenkins:
+    build: .
+    image: jenkins-with-docker:local
+    container_name: jenkins
+    # Running as root lets Jenkins use your computer's Docker engine through the socket below.
+    # Fine for learning on your own machine; a real company setup uses separate build agents.
+    user: root
+    ports:
+      - "8080:8080"
+    volumes:
+      - jenkins_home:/var/jenkins_home              # jobs, plugins, credentials, build history
+      - /var/run/docker.sock:/var/run/docker.sock   # lets pipelines run docker commands
+    restart: unless-stopped
+
+volumes:
+  jenkins_home:

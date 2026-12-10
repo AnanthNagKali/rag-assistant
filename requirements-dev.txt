@@ -1,0 +1,5 @@
+# Extra tools for testing and linting (not included in the production image).
+-r requirements.txt
+pytest==9.1.1
+httpx2==2.13.1   # used by FastAPI's TestClient
+ruff==0.17.6

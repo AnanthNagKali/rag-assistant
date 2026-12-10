@@ -1,0 +1,17 @@
+# Run the app locally in Docker:   docker compose up --build
+# Then open http://localhost:8000
+services:
+  assistant:
+    build: .
+    image: rag-assistant:local
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false   # works even before you create .env
+    volumes:
+      - assistant-data:/app/data   # uploads survive container restarts
+    restart: unless-stopped
+
+volumes:
+  assistant-data:

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Doc Q&amp;A Assistant</title>
+  <style>
+    :root {
+      --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #667085;
+      --border: #e3e6eb; --accent: #2f6fed; --accent-soft: #e8f0fe;
+      --ok: #1a7f4b; --warn: #b54708; --warn-soft: #fef0e6; --danger: #c4320a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 16px 24px; background: var(--card); border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 18px; margin: 0; }
+    .pill {
+      font-size: 12px; padding: 4px 10px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent); white-space: nowrap;
+    }
+    .pill.off { background: var(--warn-soft); color: var(--warn); }
+    main {
+      display: grid; grid-template-columns: 320px 1fr; gap: 20px;
+      max-width: 1100px; margin: 24px auto; padding: 0 20px; align-items: start;
+    }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+    }
+    .card h2 { font-size: 15px; margin: 0 0 12px; }
+    #drop {
+      display: block; border: 2px dashed var(--border); border-radius: 10px; padding: 22px 12px;
+      text-align: center; color: var(--muted); cursor: pointer; transition: .15s;
+    }
+    #drop.over, #drop:hover { border-color: var(--accent); background: var(--accent-soft); }
+    #drop small { display: block; margin-top: 4px; }
+    #docs { list-style: none; padding: 0; margin: 14px 0 0; }
+    #docs li {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px;
+    }
+    #docs li > div { flex: 1; min-width: 0; }
+    #docs li span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #docs li .icon-btn { flex-shrink: 0; }
+    #docs li small { color: var(--muted); }
+    .icon-btn {
+      border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1;
+    }
+    .icon-btn:hover { color: var(--danger); }
+    .empty { color: var(--muted); font-size: 14px; margin-top: 12px; }
+    form { display: flex; gap: 10px; align-items: flex-end; }
+    textarea {
+      flex: 1; resize: vertical; min-height: 48px; padding: 12px; font: inherit;
+      border: 1px solid var(--border); border-radius: 10px;
+    }
+    textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+    button.primary {
+      background: var(--accent); color: #fff; border: 0; border-radius: 10px;
+      padding: 12px 20px; font: inherit; font-weight: 600; cursor: pointer;
+    }
+    button.primary:disabled { opacity: .6; cursor: progress; }
+    #log { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .qa { border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .qa .q { font-weight: 600; margin-bottom: 8px; }
+    .qa .a { white-space: pre-wrap; }
+    .badge {
+      display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent); margin-left: 6px; font-weight: 500;
+    }
+    .warning {
+      background: var(--warn-soft); color: var(--warn); border-radius: 8px;
+      padding: 8px 10px; margin: 8px 0; font-size: 13px;
+    }
+    details { margin-top: 10px; font-size: 13px; }
+    summary { cursor: pointer; color: var(--muted); }
+    .src { border-left: 3px solid var(--border); padding: 4px 10px; margin: 8px 0; }
+    .src b { font-weight: 600; }
+    .src p { margin: 4px 0 0; color: var(--muted); }
+    #toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: var(--text); color: #fff; padding: 10px 16px; border-radius: 8px;
+      font-size: 14px; opacity: 0; transition: .2s; pointer-events: none; max-width: 90vw;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Doc Q&amp;A Assistant</h1>
+    <span id="status" class="pill">Connecting...</span>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Your documents</h2>
+      <label id="drop">
+        <input id="file" type="file" multiple accept=".pdf,.docx,.txt,.md" hidden>
+        Drop files here or click to upload
+        <small>PDF, Word (.docx), .txt or .md</small>
+      </label>
+      <ul id="docs"></ul>
+      <p id="no-docs" class="empty">No documents yet.</p>
+    </section>
+
+    <section class="card">
+      <h2>Ask a question</h2>
+      <form id="ask-form">
+        <textarea id="question" rows="2" placeholder="e.g. How many vacation days do new employees get?"></textarea>
+        <button id="ask-btn" class="primary" type="submit">Ask</button>
+      </form>
+      <div id="log"></div>
+    </section>
+  </main>
+
+  <div id="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const MODE_LABELS = {
+      llm: "AI answer", extractive: "matching passages", fallback: "AI unavailable", no_match: "no match"
+    };
+
+    function toast(message) {
+      const el = $("toast");
+      el.textContent = message;
+      el.classList.add("show");
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => el.classList.remove("show"), 3500);
+    }
+
+    async function api(path, options = {}) {
+      const res = await fetch(path, options);
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.detail || `Request failed (${res.status})`);
+      return body;
+    }
+
+    async function refreshStatus() {
+      try {
+        const h = await api("/health");
+        const el = $("status");
+        el.textContent = h.llm === "none"
+          ? `AI model: off · build ${h.build}`
+          : `AI model: ${h.llm} · build ${h.build}`;
+        el.classList.toggle("off", h.llm === "none");
+      } catch {
+        $("status").textContent = "Server unreachable";
+      }
+    }
+
+    async function refreshDocs() {
+      const docs = await api("/api/documents");
+      const list = $("docs");
+      list.replaceChildren();
+      $("no-docs").hidden = docs.length > 0;
+      for (const doc of docs) {
+        const li = document.createElement("li");
+        const name = document.createElement("span");
+        name.textContent = doc.name;
+        name.title = doc.name;
+        const meta = document.createElement("small");
+        meta.textContent = `${doc.chunks} chunks`;
+        const del = document.createElement("button");
+        del.className = "icon-btn";
+        del.title = `Delete ${doc.name}`;
+        del.textContent = "×";
+        del.onclick = async () => {
+          if (!confirm(`Delete ${doc.name}?`)) return;
+          try { await api(`/api/documents/${encodeURIComponent(doc.name)}`, { method: "DELETE" }); }
+          catch (e) { toast(e.message); }
+          refreshDocs(); refreshStatus();
+        };
+        const left = document.createElement("div");
+        left.append(name, meta);
+        li.append(left, del);
+        list.append(li);
+      }
+    }
+
+    async function upload(files) {
+      for (const file of files) {
+        const form = new FormData();
+        form.append("file", file);
+        toast(`Uploading ${file.name}...`);
+        try {
+          const doc = await api("/api/documents", { method: "POST", body: form });
+          toast(`Added ${doc.name} (${doc.chunks} chunks)`);
+        } catch (e) {
+          toast(`${file.name}: ${e.message}`);
+        }
+      }
+      refreshDocs(); refreshStatus();
+    }
+
+    function renderAnswer(question, result) {
+      const card = document.createElement("div");
+      card.className = "qa";
+      const q = document.createElement("div");
+      q.className = "q";
+      q.textContent = question;
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = MODE_LABELS[result.mode] || result.mode;
+      q.append(badge);
+      card.append(q);
+
+      if (result.warning) {
+        const w = document.createElement("div");
+        w.className = "warning";
+        w.textContent = result.warning;
+        card.append(w);
+      }
+      const a = document.createElement("div");
+      a.className = "a";
+      a.textContent = result.answer;
+      card.append(a);
+
+      if (result.sources.length) {
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = `Sources (${result.sources.length})`;
+        details.append(summary);
+        result.sources.forEach((s, i) => {
+          const div = document.createElement("div");
+          div.className = "src";
+          const title = document.createElement("b");
+          title.textContent = `[${i + 1}] ${s.source}${s.page ? `, page ${s.page}` : ""}`;
+          const score = document.createElement("small");
+          score.textContent = `  relevance ${s.score.toFixed(2)}`;
+          const text = document.createElement("p");
+          text.textContent = s.text.length > 400 ? s.text.slice(0, 400) + " ..." : s.text;
+          div.append(title, score, text);
+          details.append(div);
+        });
+        card.append(details);
+      }
+      $("log").prepend(card);
+    }
+
+    $("ask-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const question = $("question").value.trim();
+      if (!question) return;
+      const button = $("ask-btn");
+      button.disabled = true;
+      button.textContent = "Thinking...";
+      try {
+        const result = await api("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question }),
+        });
+        renderAnswer(question, result);
+        $("question").value = "";
+      } catch (e) {
+        toast(e.message);
+      } finally {
+        button.disabled = false;
+        button.textContent = "Ask";
+      }
+    });
+
+    $("question").addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        $("ask-form").requestSubmit();
+      }
+    });
+
+    $("file").addEventListener("change", (event) => { upload(event.target.files); event.target.value = ""; });
+    const drop = $("drop");
+    ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => {
+      e.preventDefault(); drop.classList.add("over");
+    }));
+    ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => {
+      e.preventDefault(); drop.classList.remove("over");
+    }));
+    drop.addEventListener("drop", (e) => upload(e.dataTransfer.files));
+
+    refreshStatus();
+    refreshDocs().catch((e) => toast(e.message));
+  </script>
+</body>
+</html>
