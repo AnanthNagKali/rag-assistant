@@ -17,7 +17,7 @@ pipeline {
     }
 
     environment {
-        DOCKERHUB_USER = 'your-dockerhub-username'          // <-- CHANGE ME (lowercase)
+        DOCKERHUB_USER = 'ananth5030'          // <-- CHANGE ME (lowercase)
         IMAGE_NAME     = "${DOCKERHUB_USER}/rag-assistant"
         IMAGE_TAG      = "${BUILD_NUMBER}"
         EC2_HOST       = 'ec2-user@YOUR-EC2-PUBLIC-IP'      // <-- CHANGE ME (only needed to deploy)
